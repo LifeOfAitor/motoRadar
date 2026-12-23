@@ -1,7 +1,7 @@
 import Slider from '@react-native-community/slider';
 import type { ReactNode } from 'react';
 import { Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
 import { testVibration } from '../alerts/vibrator';
 import { speak } from '../alerts/voice';
@@ -9,35 +9,51 @@ import { announcementText } from '../core/format';
 import { MAX_INTENSITY, MIN_INTENSITY, vibrationBand } from '../core/vibration';
 import { RADIUS_OPTIONS, settingsStore, updateSettings } from '../data/settings';
 import { engineStore, refreshRadars, type PermissionLevel } from '../engine/engine';
-import { colors, radius } from './theme';
+import { THEME_OPTIONS } from '../theme/preference';
+import { radius, TOUCH_TARGET, type Colors } from '../theme/tokens';
+import { makeStyles, useTheme } from '../theme/useTheme';
+
+/** An iOS page sheet starts below the status bar; on Android it covers the whole screen. */
+const SHEET_EDGES: Edge[] = Platform.OS === 'ios' ? ['bottom'] : ['top', 'bottom'];
 
 interface Props {
   visible: boolean;
   onClose: () => void;
 }
 
-const PERMISSION_LABEL: Record<PermissionLevel, { text: string; color: string }> = {
-  always: { text: 'Siempre (funciona bloqueado)', color: colors.ok },
-  foreground: { text: 'Solo con la app abierta', color: colors.caution },
-  denied: { text: 'Denegado', color: colors.danger },
-  undetermined: { text: 'Sin determinar', color: colors.textSecondary },
+const PERMISSION_LABEL: Record<PermissionLevel, { text: string; color: keyof Colors }> = {
+  always: { text: 'Siempre (funciona bloqueado)', color: 'ok' },
+  foreground: { text: 'Solo con la app abierta', color: 'caution' },
+  denied: { text: 'Denegado', color: 'danger' },
+  undetermined: { text: 'Sin determinar', color: 'textSecondary' },
 };
 
 export function SettingsSheet({ visible, onClose }: Props) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const settings = settingsStore.use((s) => s);
   const { radarCount, refreshing, refreshError, lastFetchAt, permission, fix } = engineStore.use((s) => s);
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <SafeAreaView style={styles.screen} edges={['bottom']}>
+      <SafeAreaView style={styles.screen} edges={SHEET_EDGES}>
         <View style={styles.header}>
           <Text style={styles.headerTitle}>Ajustes</Text>
-          <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button">
+          <Pressable style={styles.doneButton} onPress={onClose} accessibilityRole="button">
             <Text style={styles.done}>Hecho</Text>
           </Pressable>
         </View>
 
         <ScrollView contentContainerStyle={styles.content}>
+          <Section title="Apariencia">
+            <Segmented
+              options={THEME_OPTIONS}
+              value={settings.theme}
+              onChange={(theme) => updateSettings({ theme })}
+            />
+            <Footer>Automático usa el modo claro u oscuro del móvil. De noche, el oscuro deslumbra menos.</Footer>
+          </Section>
+
           <Section title="Vibración">
             <ToggleRow
               label="Vibrar al acercarse"
@@ -58,7 +74,9 @@ export function SettingsSheet({ visible, onClose }: Props) {
                       step={0.05}
                       value={settings.vibrationIntensity}
                       onSlidingComplete={(v) => updateSettings({ vibrationIntensity: v })}
-                      minimumTrackTintColor={colors.danger}
+                      minimumTrackTintColor={colors.accent}
+                      maximumTrackTintColor={colors.border}
+                      thumbTintColor={colors.accent}
                     />
                   </>
                 )}
@@ -90,20 +108,11 @@ export function SettingsSheet({ visible, onClose }: Props) {
           </Section>
 
           <Section title="Radio de alerta">
-            <View style={styles.segmented}>
-              {RADIUS_OPTIONS.map((r) => (
-                <Pressable
-                  key={r}
-                  style={[styles.segment, settings.alertRadius === r && styles.segmentActive]}
-                  onPress={() => updateSettings({ alertRadius: r })}
-                  accessibilityState={{ selected: settings.alertRadius === r }}
-                >
-                  <Text style={[styles.segmentText, settings.alertRadius === r && styles.segmentTextActive]}>
-                    {r} m
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
+            <Segmented
+              options={RADIUS_OPTIONS.map((r) => ({ value: r, label: `${r} m` }))}
+              value={settings.alertRadius}
+              onChange={(alertRadius) => updateSettings({ alertRadius })}
+            />
           </Section>
 
           <Section title="Filtro de carril">
@@ -133,16 +142,17 @@ export function SettingsSheet({ visible, onClose }: Props) {
             >
               <Text style={styles.buttonText}>{refreshing ? 'Descargando…' : 'Actualizar ahora'}</Text>
             </Pressable>
-            {refreshError && <Footer color={colors.danger}>{refreshError}</Footer>}
+            {refreshError && <Footer isError>{refreshError}</Footer>}
             <Footer>Se actualizan solos cada 7 días o al alejarte más de 40 km.</Footer>
           </Section>
 
           <Section title="Ubicación">
             <View style={styles.row}>
               <Text style={styles.label}>Permiso</Text>
-              <Text style={[styles.value, { color: PERMISSION_LABEL[permission].color }]}>
-                {PERMISSION_LABEL[permission].text}
-              </Text>
+              <View style={styles.permission}>
+                <View style={[styles.dot, { backgroundColor: colors[PERMISSION_LABEL[permission].color] }]} />
+                <Text style={styles.value}>{PERMISSION_LABEL[permission].text}</Text>
+              </View>
             </View>
             {permission !== 'always' && (
               <Pressable style={styles.button} onPress={() => Linking.openSettings()}>
@@ -161,6 +171,7 @@ export function SettingsSheet({ visible, onClose }: Props) {
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
+  const styles = useStyles();
   return (
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>{title.toUpperCase()}</Text>
@@ -169,53 +180,114 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function ToggleRow({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
+interface SegmentedProps<T> {
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}
+
+function Segmented<T extends string | number>({ options, value, onChange }: SegmentedProps<T>) {
+  const styles = useStyles();
   return (
-    <View style={styles.row}>
-      <Text style={[styles.label, styles.flex]}>{label}</Text>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.danger }} />
+    <View style={styles.segmented}>
+      {options.map((option) => {
+        const selected = option.value === value;
+        return (
+          <Pressable
+            key={option.value}
+            style={[styles.segment, selected && styles.segmentActive]}
+            onPress={() => onChange(option.value)}
+            accessibilityRole="button"
+            accessibilityState={{ selected }}
+          >
+            <Text style={[styles.segmentText, selected && styles.segmentTextActive]}>{option.label}</Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
 
-function Footer({ children, color = colors.textSecondary }: { children: ReactNode; color?: string }) {
-  return <Text style={[styles.footer, { color }]}>{children}</Text>;
+function ToggleRow({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  return (
+    <View style={styles.row}>
+      <Text style={[styles.label, styles.flex]}>{label}</Text>
+      <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.accent, false: colors.border }} thumbColor={colors.background} />
+    </View>
+  );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.separator,
-  },
-  headerTitle: { fontSize: 17, fontWeight: '700', color: colors.text },
-  done: { fontSize: 17, fontWeight: '600', color: colors.accent },
-  content: { padding: 16, gap: 20, paddingBottom: 40 },
-  section: { gap: 6 },
-  sectionTitle: { fontSize: 12, fontWeight: '600', color: colors.textSecondary, marginLeft: 4 },
-  card: { backgroundColor: colors.card, borderRadius: radius, padding: 16, gap: 12 },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  flex: { flex: 1 },
-  label: { fontSize: 16, color: colors.text },
-  value: { fontSize: 16, color: colors.textSecondary, fontVariant: ['tabular-nums'] },
-  footer: { fontSize: 13, lineHeight: 18 },
-  button: {
-    backgroundColor: colors.background,
-    borderRadius: 10,
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  buttonDisabled: { opacity: 0.5 },
-  buttonText: { fontSize: 16, fontWeight: '600', color: colors.accent },
-  segmented: { flexDirection: 'row', backgroundColor: colors.background, borderRadius: 10, padding: 3 },
-  segment: { flex: 1, paddingVertical: 9, borderRadius: 8, alignItems: 'center' },
-  segmentActive: { backgroundColor: colors.card, elevation: 1, shadowOpacity: 0.1, shadowRadius: 2 },
-  segmentText: { fontSize: 14, fontWeight: '600', color: colors.textSecondary },
-  segmentTextActive: { color: colors.text },
-  attribution: { fontSize: 12, color: colors.textSecondary, textAlign: 'center', paddingHorizontal: 12 },
-});
+function Footer({ children, isError = false }: { children: ReactNode; isError?: boolean }) {
+  const styles = useStyles();
+  return <Text style={[styles.footer, isError && styles.footerError]}>{children}</Text>;
+}
+
+const useStyles = makeStyles(({ colors }) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.background },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 16,
+      paddingVertical: 4,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    headerTitle: { fontSize: 16, fontWeight: '600', color: colors.text },
+    doneButton: { minHeight: TOUCH_TARGET, minWidth: TOUCH_TARGET, alignItems: 'flex-end', justifyContent: 'center' },
+    done: { fontSize: 16, fontWeight: '600', color: colors.text },
+    content: { padding: 16, gap: 24, paddingBottom: 40 },
+    section: { gap: 8 },
+    sectionTitle: { fontSize: 12, fontWeight: '600', color: colors.textSecondary, marginLeft: 4 },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.large,
+      borderWidth: 1,
+      borderColor: colors.border,
+      boxShadow: colors.cardShadow,
+      padding: 16,
+      gap: 16,
+    },
+    row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+    flex: { flex: 1 },
+    label: { fontSize: 16, color: colors.text },
+    permission: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
+    dot: { width: 8, height: 8, borderRadius: 4 },
+    value: { fontSize: 16, color: colors.textSecondary, flexShrink: 1, fontVariant: ['tabular-nums'] },
+    footer: { fontSize: 14, lineHeight: 20, color: colors.textSecondary },
+    footerError: { color: colors.danger },
+    button: {
+      backgroundColor: colors.background,
+      borderRadius: radius.large,
+      borderWidth: 1,
+      borderColor: colors.border,
+      minHeight: TOUCH_TARGET,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    buttonDisabled: { opacity: 0.5 },
+    buttonText: { fontSize: 16, fontWeight: '600', color: colors.text },
+    segmented: {
+      flexDirection: 'row',
+      backgroundColor: colors.background,
+      borderRadius: radius.large,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 4,
+    },
+    segment: {
+      flex: 1,
+      minHeight: TOUCH_TARGET,
+      borderRadius: radius.small,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    segmentActive: { backgroundColor: colors.accent },
+    segmentText: { fontSize: 14, fontWeight: '600', color: colors.textSecondary },
+    segmentTextActive: { color: colors.onAccent },
+    attribution: { fontSize: 12, color: colors.textSecondary, textAlign: 'center', paddingHorizontal: 12 },
+  }),
+);

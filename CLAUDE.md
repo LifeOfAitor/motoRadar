@@ -62,6 +62,7 @@ expo-location background task (src/engine/tracking.ts)
 | `src/engine/` | `engine` (orchestrator + `engineStore`), `tracking` (permissions, background task, foreground fallback) |
 | `src/alerts/` | `vibrator` (RN `Vibration`), `voice` (expo-speech), `notifications` (expo-notifications) |
 | `src/ui/` | `MainScreen`, `AlertCard`, `RadarMap` (MapLibre + OpenFreeMap tiles), `SettingsSheet`, `RadarDetailSheet` |
+| `src/theme/` | `tokens` (all colours, radii), `preference` (auto/light/dark → theme), `useTheme` (`useTheme`, `makeStyles`), `mapStyle` (bundled Positron style repainted per theme) |
 | `src/lib/createStore.ts` | Tiny `useSyncExternalStore` store shared by background task and UI |
 | `src/test/` | Test helpers (not tests) |
 
@@ -80,6 +81,16 @@ expo-location background task (src/engine/tracking.ts)
 - **Offline-first**: radars cached in SQLite; refresh from Overpass (100 km radius) when > 7 days old or > 40 km from the last download point. Failed downloads retry at most every 5 min. Overpass replies with a `remark` (timeout/OOM, HTTP 200) are errors, and an empty result never replaces a non-empty cache.
 - **Battery**: `Accuracy.High` (≈ nearest ten meters), `distanceInterval: 10`. Do not use `BestForNavigation`.
 - **Android** runs a location foreground service (persistent "RadarMoto activo" notification) — this is what keeps GPS + vibration alive with the screen off.
+
+## Design
+
+**Modes: Rice (dark, Catppuccin Mocha) and Diorama (light, warm paper)**, following the phone or the choice in Ajustes → Apariencia (`settings.theme`).
+
+- Colours come only from `src/theme/tokens.ts`; screens build styles with `makeStyles(({ colors }) => …)`. Tests reject loose colours and any font weight other than 400/600, and check AA contrast of every text/background pair in `theme.test.ts`: add new pairs there.
+- Pastel accents are fills and icons, never text. Status dots always sit next to a text.
+- The user's position on the map keeps MapLibre's default blue puck: `tintColor` hides its direction arrow on Android. The speed-limit sign (`roadSign`) and the road shields are identical in both modes.
+- Radii 8 (small controls) / 12 (cards, buttons), 1 px borders, soft shadow only in Diorama, 44 px touch targets, outline Ionicons, no emojis.
+- `expo-system-ui` is required for Android to honour `userInterfaceStyle: automatic`.
 
 ## Platform caveats to verify on device
 

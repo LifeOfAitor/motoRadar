@@ -3,7 +3,8 @@ import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Radar } from '../core/radar';
-import { colors, radius } from './theme';
+import { radius } from '../theme/tokens';
+import { makeStyles, useTheme } from '../theme/useTheme';
 
 interface Props {
   radar: Radar | null;
@@ -11,6 +12,8 @@ interface Props {
 }
 
 export function RadarDetailSheet({ radar, onClose }: Props) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={radar !== null} transparent animationType="slide" onRequestClose={onClose}>
@@ -20,7 +23,7 @@ export function RadarDetailSheet({ radar, onClose }: Props) {
           <View style={styles.handle} />
           <View style={styles.row}>
             <View style={styles.icon}>
-              <Ionicons name="camera" size={26} color="#fff" />
+              <Ionicons name="camera-outline" size={24} color={colors.onRadar} />
             </View>
             <View style={styles.texts}>
               <Text style={styles.title}>Radar de velocidad</Text>
@@ -43,35 +46,40 @@ export function RadarDetailSheet({ radar, onClose }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.25)' },
-  sheet: {
-    backgroundColor: colors.card,
-    borderTopLeftRadius: radius,
-    borderTopRightRadius: radius,
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    gap: 16,
-  },
-  handle: {
-    alignSelf: 'center',
-    width: 40,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: colors.separator,
-  },
-  row: { flexDirection: 'row', gap: 16, alignItems: 'center' },
-  icon: {
-    width: 52,
-    height: 52,
-    borderRadius: 12,
-    backgroundColor: colors.warning,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  texts: { flex: 1, gap: 2 },
-  title: { fontSize: 17, fontWeight: '700', color: colors.text },
-  limit: { fontSize: 22, fontWeight: '800', color: colors.danger },
-  secondary: { fontSize: 14, color: colors.textSecondary },
-  osm: { fontSize: 12, color: colors.textSecondary, textAlign: 'center' },
-});
+const useStyles = makeStyles(({ colors }) =>
+  StyleSheet.create({
+    backdrop: { flex: 1, backgroundColor: colors.backdrop },
+    sheet: {
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: radius.large,
+      borderTopRightRadius: radius.large,
+      borderWidth: 1,
+      borderBottomWidth: 0,
+      borderColor: colors.border,
+      paddingHorizontal: 16,
+      paddingTop: 8,
+      gap: 16,
+    },
+    handle: {
+      alignSelf: 'center',
+      width: 40,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: colors.border,
+    },
+    row: { flexDirection: 'row', gap: 16, alignItems: 'center' },
+    icon: {
+      width: 48,
+      height: 48,
+      borderRadius: radius.large,
+      backgroundColor: colors.radar,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    texts: { flex: 1, gap: 4 },
+    title: { fontSize: 16, fontWeight: '600', color: colors.text },
+    limit: { fontSize: 20, fontWeight: '600', color: colors.danger },
+    secondary: { fontSize: 14, color: colors.textSecondary },
+    osm: { fontSize: 12, color: colors.textSecondary, textAlign: 'center' },
+  }),
+);

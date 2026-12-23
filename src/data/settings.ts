@@ -2,6 +2,7 @@ import Storage from 'expo-sqlite/kv-store';
 
 import type { FetchMeta } from '../core/refreshPolicy';
 import { createStore } from '../lib/createStore';
+import type { ThemePreference } from '../theme/preference';
 
 export interface Settings {
   /** Alert radius in meters. */
@@ -15,6 +16,8 @@ export interface Settings {
   laneFilterEnabled: boolean;
   /** Quick mute from the main screen: silences vibration, voice and notifications. */
   muted: boolean;
+  /** Light, dark, or whatever the phone uses. */
+  theme: ThemePreference;
 }
 
 export const RADIUS_OPTIONS = [300, 500, 750, 1000];
@@ -26,6 +29,7 @@ const DEFAULTS: Settings = {
   voiceEnabled: true,
   laneFilterEnabled: true,
   muted: false,
+  theme: 'auto',
 };
 
 const SETTINGS_KEY = 'settings';
