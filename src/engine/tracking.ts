@@ -3,6 +3,7 @@ import * as TaskManager from 'expo-task-manager';
 import { Alert, Platform } from 'react-native';
 
 import { setupNotifications } from '../alerts/notifications';
+import { NOTIFICATION_COLOR } from '../theme/tokens';
 import { engineStore, handleLocations } from './engine';
 
 export const LOCATION_TASK = 'radarmoto-location';
@@ -65,7 +66,7 @@ async function doStartTracking() {
       foregroundService: {
         notificationTitle: 'RadarMoto activo',
         notificationBody: 'Vigilando radares en tu ruta',
-        notificationColor: '#E53935',
+        notificationColor: NOTIFICATION_COLOR,
         killServiceOnDestroy: true,
       },
     });
