@@ -12,16 +12,17 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { Radar } from '../core/radar';
 import { allRadars } from '../data/radarStore';
 import { engineStore } from '../engine/engine';
-import { colors, radius } from './theme';
-
-/** Free OpenStreetMap vector tiles, no API key. Muted style so radars stand out. */
-const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron';
+import { mapStyles } from '../theme/mapStyle';
+import { radius, TOUCH_TARGET } from '../theme/tokens';
+import { makeStyles, useTheme } from '../theme/useTheme';
 
 interface Props {
   onSelectRadar: (radar: Radar) => void;
 }
 
 export function RadarMap({ onSelectRadar }: Props) {
+  const styles = useStyles();
+  const { name: themeName, colors } = useTheme();
   const radarsVersion = engineStore.use((s) => s.radarsVersion);
   const alertId = engineStore.use((s) => s.alert?.radar.id ?? '');
   const [radars, setRadars] = useState<Radar[]>([]);
@@ -47,7 +48,13 @@ export function RadarMap({ onSelectRadar }: Props) {
 
   return (
     <View style={styles.container}>
-      <Map style={StyleSheet.absoluteFill} mapStyle={MAP_STYLE} compass={false} logo={false} touchPitch={false}>
+      <Map
+        style={StyleSheet.absoluteFill}
+        mapStyle={mapStyles[themeName]}
+        compass={false}
+        logo={false}
+        touchPitch={false}
+      >
         <Camera
           initialViewState={{ zoom: 15 }}
           trackUserLocation={following ? 'course' : undefined}
@@ -68,8 +75,8 @@ export function RadarMap({ onSelectRadar }: Props) {
             type="circle"
             paint={{
               'circle-radius': ['case', ['==', ['get', 'id'], alertId], 16, 12],
-              'circle-color': ['case', ['==', ['get', 'id'], alertId], colors.danger, colors.warning],
-              'circle-stroke-color': '#FFFFFF',
+              'circle-color': ['case', ['==', ['get', 'id'], alertId], colors.danger, colors.radar],
+              'circle-stroke-color': colors.surface,
               'circle-stroke-width': 2,
             }}
           />
@@ -83,7 +90,7 @@ export function RadarMap({ onSelectRadar }: Props) {
               'text-allow-overlap': true,
               'text-ignore-placement': true,
             }}
-            paint={{ 'text-color': '#FFFFFF' }}
+            paint={{ 'text-color': ['case', ['==', ['get', 'id'], alertId], colors.onDanger, colors.onRadar] }}
           />
         </GeoJSONSource>
       </Map>
@@ -95,34 +102,36 @@ export function RadarMap({ onSelectRadar }: Props) {
           accessibilityRole="button"
           accessibilityLabel="Centrar en mi posición"
         >
-          <Ionicons name="navigate" size={22} color={colors.accent} />
+          <Ionicons name="navigate-outline" size={24} color={colors.text} />
         </Pressable>
       )}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    borderRadius: radius,
-    overflow: 'hidden',
-    backgroundColor: colors.separator,
-  },
-  recenter: {
-    position: 'absolute',
-    right: 12,
-    bottom: 12,
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: colors.card,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 4,
-  },
-});
+const useStyles = makeStyles(({ colors }) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      borderRadius: radius.large,
+      borderWidth: 1,
+      borderColor: colors.border,
+      overflow: 'hidden',
+      backgroundColor: colors.surface,
+    },
+    recenter: {
+      position: 'absolute',
+      right: 8,
+      bottom: 48, // above the map's attribution button
+      width: TOUCH_TARGET,
+      height: TOUCH_TARGET,
+      borderRadius: radius.large,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+      boxShadow: colors.cardShadow,
+    },
+  }),
+);
